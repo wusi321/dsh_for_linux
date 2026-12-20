@@ -1,0 +1,51 @@
+== installed package ==
+deepseek-harness 0.3.0~rc.4 amd64 install ok installed
+== installed launchers ==
+lrwxrwxrwx 1 root root  34 Dec 21 01:58 /usr/bin/deepseek-harness -> /etc/alternatives/deepseek-harness
+-rwxr-xr-x 1 root root 541 Dec 21 01:11 /usr/bin/dsh
+/opt/DeepSeek Harness/deepseek-harness
+-rwxr-xr-x 1 root root 229203272 Dec 21 01:58 /opt/DeepSeek Harness/deepseek-harness
+== desktop entry ==
+desktop-file-validate: OK
+Name=DeepSeek Harness
+Exec="/opt/DeepSeek Harness/deepseek-harness" %U
+Icon=deepseek-harness
+StartupWMClass=deepseek-harness
+MimeType=x-scheme-handler/dsh;
+Categories=Development;
+== bundled CLI ==
+0.3.0-rc.4
+Usage: dsh [--profile] <name> [options] [app-args...]
+       dsh plugin --profile <name> <pnpm-args...>
+
+dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch
+layers under your own overrides.
+
+Arguments:
+  args                           arguments for the booted profile's app (see:
+                                 dsh --profile <name> --help)
+
+Options:
+  -V, --version                  output the version number
+  --profile <name>               the profile under $DSH_HOME/profiles to boot
+  --from-default-profile <name>  replace a custom profile with a fresh copy of a
+                                 shipped profile template
+  --patch <path>                 extra patch-list overlay applied after the
+                                 profile layer (repeatable)
+  --dump-config                  print the composed profile tree and exit
+== desktop window under Xvfb (isolated profile) ==
+CDP targets:
+{"type":"page","title":"DSH Local Build","url":"dsh-app://app/","id":"6598AB328187A9559CA4CAFA20219439"}
+waiting (0s) {"title":"DSH Local Build","text":"HARNESS\nLoading plugins…"}
+waiting (5s) {"title":"DSH Local Build","text":"DSH Local Build\n0.3.0-rc.4-418e7ff\nNew Session\nCtrl\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nMore\nIn"}
+PAGE_STATE {"title":"DSH Local Build","href":"dsh-app://app/","readyState":"complete","text":"DSH Local Build\n0.3.0-rc.4-418e7ff\nNew Session\nCtrl\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nMore\nInto the Unknown\nPreview\nChoose workspace\nStandard mode\nChoose a workspace to start"}
+SCREENSHOT /home/lllcccff/dsh-for-linux-build/deb-test-output/screenshot.png
+GUI process is still running; application log (tail):
+
+DevTools listening on ws://127.0.0.1:9333/devtools/browser/96648f1d-0a20-48e6-8253-4df2afd9d09d
+dsh web: http://127.0.0.1:57010/?token=_z6IucjhvmjYEjOZuXAqY2oZNFtVjbrPOSvDmHsPaVM
+== output ==
+/home/lllcccff/dsh-for-linux-build/deb-test-output
+-rw-r--r-- 1 lllcccff lllcccff  768 Dec 21 02:11 /home/lllcccff/dsh-for-linux-build/deb-test-output/cdp.txt
+-rw-r--r-- 1 lllcccff lllcccff 1.1K Dec 21 02:11 /home/lllcccff/dsh-for-linux-build/deb-test-output/gui.log
+-rw-r--r-- 1 lllcccff lllcccff  38K Dec 21 02:11 /home/lllcccff/dsh-for-linux-build/deb-test-output/screenshot.png

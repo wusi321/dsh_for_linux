@@ -1,0 +1,24 @@
+== focused packaging tests ==
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.11 /home/lllcccff/dsh-for-linux-build/src
+
+ ✓  thread-safe  apps/desktop/tests/package-target.spec.ts (15 tests) 11ms
+ ✓  thread-safe  apps/desktop/tests/package-target-stages.spec.ts (60 tests) 388ms
+ ✓  thread-safe  apps/desktop/tests/installer-packaging.spec.ts (13 tests) 1230ms
+     ✓ preserves installer metadata and dependency ownership on win32  708ms
+     ✓ preserves installer metadata and dependency ownership on darwin  361ms
+
+ Test Files  3 passed (3)
+      Tests  88 passed (88)
+   Start at  02:28:57
+   Duration  1.99s (transform 584ms, setup 201ms, import 1.43s, tests 1.63s, environment 0ms)
+
+exit_code=0
+
+== packaging README translation pairing ==
+$ tsx scripts/verify-translation-pairing.ts apps/desktop/packaging/README.md
+verify-translation-pairing: 1 named pair(s) consistent; the corpus-wide check still runs in doc-sync.
+exit_code=0

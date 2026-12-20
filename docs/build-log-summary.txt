@@ -1,0 +1,38 @@
+﻿$ pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:deb
+$ tsx scripts/package-target.ts linux-x64 --unsigned --format deb
+desktop package: linux-x64 builds 0.3.0-rc.4
+DESKTOP_PACKAGING_RECORD /home/lllcccff/dsh-for-linux-build/src/apps/desktop/.desktop-build/packaging-runs/2026-12-20T17-51-21.485Z-YtnLqR
+$ tsx scripts/build.ts --stage-dsh-docs --profile local
+build: TypeScript compiler typescript6 6.0.3
+run-gates: build running 10 gate(s) with 10 worker(s) from 12 local default worker(s) of 16 CPU(s).
+run-gates: PASS native addon (1.18s)
+run-gates: PASS Host Typert (14.90s)
+run-gates: PASS host compiler (1.39s)
+run-gates: PASS Host bundle (39.71s)
+run-gates: PASS Desktop bundle (5.98s)
+run-gates: PASS client compiler (1.74s)
+run-gates: PASS host aggregate check (71.85s)
+run-gates: PASS client aggregate check (30.29s)
+run-gates: PASS Client bundle (45.75s)
+run-gates: PASS Web build (5.37s)
+run-gates: 10 passed, 0 failed, 0 skipped in 114.87s.
+build: staged published docs into apps/cli/docs in 2.5s
+build: recorded 463 client artifact(s) with 3 public value(s)
+$ tsx scripts/release/pack.ts --family vendor --out /home/lllcccff/dsh-for-linux-build/src/apps/desktop/.desktop-build/targets/linux-x64/packed/vendor
+$ tsc-compat -b
+$ node ../../scripts/verify-entry-lib.mjs
+$ tsx scripts/prepare-runtime.ts
+$ tsx scripts/prepare-package-set.ts
+$ tsx scripts/prepare-dsh.ts
+desktop runtime: pnpm store /home/lllcccff/.cache/dsh-for-linux/package-cache/pnpm-store
+desktop runtime: lockfile sha256 f8fcc8c4edcc4361c276643ad58795da211668634e231d10b448d4df9d86c2eb
+desktop runtime: CLI offline plugin installation and removal passed
+dsh web: http://127.0.0.1:56930/?token=<redacted>
+desktop runtime: packaged Office skills listed and loaded
+desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed
+  • electron-builder  version=26.17.0 os=6.18.58.1-microsoft-standard-WSL2
+  • building        target=deb arch=x64 file=.desktop-build/targets/linux-x64/unsigned-artifacts/deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb
+desktop runtime: CLI offline plugin installation and removal passed
+dsh web: http://127.0.0.1:57296/?token=<redacted>
+desktop runtime: packaged Office skills listed and loaded
+desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed

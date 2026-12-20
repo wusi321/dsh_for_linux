@@ -1,0 +1,347 @@
+From 418e7ff5c5243c7c867db672ad193721b853bf26 Mon Sep 17 00:00:00 2001
+From: WUSI321 <19589917063@163.com>
+Date: Mon, 21 Dec 2026 01:23:25 +0800
+Subject: [PATCH] feat(desktop): add Debian .deb packaging for Linux x64
+
+---
+ apps/desktop/electron-builder.config.d.mts    | 20 +++++++++
+ apps/desktop/installer/linux/dsh              | 11 +++++
+ apps/desktop/package.json                     |  3 ++
+ apps/desktop/packaging/README.i18n.yaml       |  4 +-
+ apps/desktop/packaging/README.md              |  2 +
+ apps/desktop/packaging/README.zh.md           |  2 +
+ .../scripts/electron-builder-config.mjs       | 36 +++++++++++++++-
+ apps/desktop/scripts/package-target.ts        | 12 ++++++
+ .../desktop/tests/installer-packaging.spec.ts | 41 +++++++++++++++++++
+ .../tests/package-target-stages.spec.ts       |  9 ++++
+ apps/desktop/tests/package-target.spec.ts     | 11 +++++
+ package.json                                  |  1 +
+ 12 files changed, 149 insertions(+), 3 deletions(-)
+ create mode 100755 apps/desktop/installer/linux/dsh
+
+diff --git a/apps/desktop/electron-builder.config.d.mts b/apps/desktop/electron-builder.config.d.mts
+index e90fafe2..19a62f8a 100644
+--- a/apps/desktop/electron-builder.config.d.mts
++++ b/apps/desktop/electron-builder.config.d.mts
+@@ -13,6 +13,26 @@ export interface DesktopElectronBuilderConfig {
+   readonly extraMetadata: { readonly dshDesktopAppId: string }
+   readonly asarUnpack: readonly string[]
+   readonly extraResources: readonly { readonly from: string, readonly to: 'runtime' | 'icon.png' | 'tray.ico' }[]
++  readonly linux: {
++    readonly executableName: string
++    readonly executableArgs: readonly string[]
++    readonly icon: string
++    readonly category: string
++    readonly target: readonly ('AppImage' | 'deb')[]
++    readonly syncDesktopName: boolean
++  }
++  readonly deb: {
++    readonly packageName: string
++    readonly packageCategory: string
++    readonly priority: string
++    readonly maintainer: string
++    readonly synopsis: string
++    readonly description: string
++    readonly compression: string
++    readonly depends: readonly string[]
++    readonly recommends: readonly string[]
++    readonly fpm: readonly string[]
++  }
+   readonly mac: {
+     readonly extendInfo: {
+       readonly CFBundleLocalizations: readonly string[]
+diff --git a/apps/desktop/installer/linux/dsh b/apps/desktop/installer/linux/dsh
+new file mode 100755
+index 00000000..e6df4f66
+--- /dev/null
++++ b/apps/desktop/installer/linux/dsh
+@@ -0,0 +1,11 @@
++#!/bin/sh
++# Debian launcher for the bundled dsh CLI; installed as /usr/bin/dsh.
++# Resolve the desktop launcher that electron-builder registers with update-alternatives,
++# then reuse the CLI next to its resources. This never uses a system Node.js or npm.
++set -e
++harness=$(readlink -f -- /usr/bin/deepseek-harness 2>/dev/null) || harness=''
++if [ -z "$harness" ] || [ ! -x "$harness" ]; then
++  echo 'dsh: the DeepSeek Harness desktop launcher is unavailable' >&2
++  exit 127
++fi
++exec "$(dirname -- "$harness")/resources/runtime/cli/bin/dsh" "$@"
+diff --git a/apps/desktop/package.json b/apps/desktop/package.json
+index c8d9827b..935fa691 100644
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -4,6 +4,8 @@
+   "version": "0.3.0-rc.4",
+   "private": true,
+   "license": "MIT",
++  "homepage": "https://deepseek.com/harness",
++  "desktopName": "deepseek-harness.desktop",
+   "author": {
+     "name": "Hangzhou DeepSeek Artificial Intelligence Co., Ltd."
+   },
+@@ -39,6 +41,7 @@
+     "package:mac:x64:dir": "tsx scripts/package-target.ts mac-x64 --dir",
+     "package:linux:x64:local": "tsx scripts/package-target.ts linux-x64 --unsigned",
+     "package:linux:x64": "tsx scripts/package-target.ts linux-x64",
++    "package:linux:x64:deb": "tsx scripts/package-target.ts linux-x64 --unsigned --format deb",
+     "package:win:x64": "tsx scripts/package-target.ts win-x64",
+     "package:win:x64:unsigned": "tsx scripts/package-target.ts win-x64 --unsigned",
+     "package:win:x64:dir": "tsx scripts/package-target.ts win-x64 --dir",
+diff --git a/apps/desktop/packaging/README.i18n.yaml b/apps/desktop/packaging/README.i18n.yaml
+index 6fd0d28b..f6a77958 100644
+--- a/apps/desktop/packaging/README.i18n.yaml
++++ b/apps/desktop/packaging/README.i18n.yaml
+@@ -15,8 +15,8 @@
+   en: b0f12f6df70ce59e
+   zh: ebdce941d926e9f3
+ /desktop-packaging/choose-a-build-path:
+-  en: a910dcde9b562c3f
+-  zh: d61429eebc27446f
++  en: 3131ed9d700869fd
++  zh: 02a4ad207b484ca3
+ /desktop-packaging/release-versions:
+   en: bd8a3a8dbb8dc607
+   zh: 8ab206905804ee93
+diff --git a/apps/desktop/packaging/README.md b/apps/desktop/packaging/README.md
+index 66674c52..4c43f894 100644
+--- a/apps/desktop/packaging/README.md
++++ b/apps/desktop/packaging/README.md
+@@ -36,6 +36,8 @@ Run local commands from the repository root after installing locked dependencies
+ 
+ On Ubuntu x64, copy the [Linux preset examples](../config/linux-packaging/) to an absolute configuration directory as `presets/test.env` or `presets/production.env` and fill in the deployment settings. Run `DSH_PACKAGING_CONFIG_DIR="$HOME/.config/dsh-packaging" DSH_PACKAGING_PRESET=test DSH_DESKTOP_UPDATE_CHANNEL=nightly pnpm run package:desktop:linux:x64` to build an official AppImage. Without a preset, configure `apps/desktop/.env.linux` from the same example. The x64 feed filename is `<channel>-linux.yml`. Linux retention and publication support only the test preset and nightly channel. The build requires no signing or notarization and writes `linux-x64-release.json` beside the AppImage in the target’s `artifacts/` directory after the runtime smoke check. Use `--dir` for an unpacked application or `package:desktop:linux:x64:local` (equivalent to `--unsigned`) for local experiments in `unsigned-artifacts/`. Launch the AppImage as a regular desktop user. If the user namespace probe (`unshare -Ur true`) fails, AppRun automatically disables the Chromium process sandbox. The Linux Host and installed CLI use Electron Node mode and load `app.asar/dsh`. Linux x64 preparation verifies the npm tarball identity and SHA-512 of [sharp-electron 0.35.4-electron.1](https://github.com/janhapke/sharp-electron) and unpacks its native addon and libvips. The build isolates GLib symbols that conflict with those loaded by Linux Electron ([upstream issue](https://github.com/electron/electron/issues/46323)). Retire the Linux override when an official sharp build passes the packaged Electron PNG pixel round trip, image attachment and Office smoke checks on Linux.
+ 
++On Debian/Ubuntu x64, run `pnpm run package:desktop:linux:x64:deb` to build a local unsigned `.deb` in `unsigned-artifacts/`. The command reuses the same prepared runtime payload, installs the `/usr/bin/deepseek-harness` desktop launcher and the bundled `/usr/bin/dsh` terminal command, and declares the Electron graphics dependencies with package names that cover the library names in Debian 12/13 and Ubuntu 22.04/24.04. `dpkg` manages installation and removal; no system Node.js, npm or pnpm is required. This local package does not connect to automatic updates or a release channel.
++
+ For the Linux x64 Actions workflow, map the runner name to `dsh-linux-package` and `linux-x64` in `DESKTOP_PUBLISH_RUNNERS`. Install `zip` on the runner. Dispatch the selected branch with a dedicated 32-character lowercase hexadecimal test release ID. The workflow builds test/nightly and retains the package on that machine. It verifies the clean source commit in the completion record and the size and SHA-512 of the versioned AppImage named by `nightly-linux.yml`.
+ 
+ Set `DSH_DESKTOP_PACKAGE_CACHE_DIR` to an absolute build-cache directory for reuse across checkouts; see [cache configuration and lifecycle](#desktop-runtime-preparation).
+diff --git a/apps/desktop/packaging/README.zh.md b/apps/desktop/packaging/README.zh.md
+index a8121b3c..b0eafdc2 100644
+--- a/apps/desktop/packaging/README.zh.md
++++ b/apps/desktop/packaging/README.zh.md
+@@ -36,6 +36,8 @@ description: "在本地或 Windows、macOS 或 Linux 的 GitHub Actions 工作
+ 
+ 在 Ubuntu x64 上，将 [Linux preset 样例](../config/linux-packaging/) 复制到配置目录的 `presets/test.env` 或 `presets/production.env` 并填写部署参数。运行 `DSH_PACKAGING_CONFIG_DIR="$HOME/.config/dsh-packaging" DSH_PACKAGING_PRESET=test DSH_DESKTOP_UPDATE_CHANNEL=nightly pnpm run package:desktop:linux:x64` 构建官方品牌 AppImage。未指定 preset 时，按同一样例配置 `apps/desktop/.env.linux`。x64 feed 文件名为 `<channel>-linux.yml`。Linux 留存与发布仅支持 test 环境的 nightly 渠道。Linux 无需签名或公证，运行时冒烟检查通过后会在目标的 `artifacts/` 目录中将 `linux-x64-release.json` 写在 AppImage 旁。追加 `--dir` 可生成解包应用，使用 `package:desktop:linux:x64:local`（等同于 `--unsigned`）可在 `unsigned-artifacts/` 中构建本地实验包。使用普通桌面用户启动 AppImage。如果 `unshare -Ur true` 探测用户命名空间失败，AppRun 会自动关闭 Chromium 进程沙箱。Linux Host 和安装后的 CLI 以 Electron Node 模式加载 `app.asar/dsh`。Linux x64 准备阶段校验 [sharp-electron 0.35.4-electron.1](https://github.com/janhapke/sharp-electron) 的 npm 归档包名、版本和 SHA-512，原生 addon 与 libvips 物理解包。该构建隔离了与 Linux Electron 加载的系统库冲突的 GLib 符号（[上游问题](https://github.com/electron/electron/issues/46323)）。待官方 sharp 构建在 Linux 成品 Electron 中通过 PNG 逐像素往返、图片附件及 Office 冒烟后，可移除 Linux 专用替换。
+ 
++在 Debian/Ubuntu x64 上运行 `pnpm run package:desktop:linux:x64:deb`，可在 `unsigned-artifacts/` 中构建本地未签名的 `.deb`。该命令复用相同运行时载荷，安装 `/usr/bin/deepseek-harness` 桌面启动器和随包内置的 `/usr/bin/dsh` 终端命令，并声明兼容 Debian 12/13 与 Ubuntu 22.04/24.04 库名的 Electron 图形依赖。安装与卸载由 `dpkg` 管理，不需要系统的 Node.js、npm 或 pnpm。当前该本地包不接入自动更新或发布渠道。
++
+ 为 Linux x64 Actions 工作流在 `DESKTOP_PUBLISH_RUNNERS` 中将 runner 名称映射到 `dsh-linux-package`和 `linux-x64`。在 runner 上安装 `zip`。手动运行时选择分支，填写专用的 32 位小写十六进制测试 release ID。工作流构建 test/nightly 包并在原机器留存。保留前会核对完成记录中的干净源码提交，以及 `nightly-linux.yml` 指定版本的 AppImage 大小和 SHA-512。
+ 
+ 将 `DSH_DESKTOP_PACKAGE_CACHE_DIR` 设为绝对构建缓存目录以跨 checkout 复用；详见[缓存配置与生命周期](#desktop-runtime-preparation)。
+diff --git a/apps/desktop/scripts/electron-builder-config.mjs b/apps/desktop/scripts/electron-builder-config.mjs
+index 8061e549..c0b89332 100644
+--- a/apps/desktop/scripts/electron-builder-config.mjs
++++ b/apps/desktop/scripts/electron-builder-config.mjs
+@@ -57,6 +57,10 @@ export function createElectronBuilderConfig(
+   const targetPlatform = env.DSH_DESKTOP_TARGET_PLATFORM
+   const resolvedPlatform = targetPlatform ?? hostPlatform
+   const resolvedArch = env.DSH_DESKTOP_TARGET_ARCH ?? hostArch
++  const linuxFormat = env.DSH_DESKTOP_LINUX_FORMAT ?? 'appimage'
++  if (linuxFormat !== 'appimage' && linuxFormat !== 'deb') {
++    throw new Error('desktop package: DSH_DESKTOP_LINUX_FORMAT must be appimage or deb')
++  }
+   if (env.DSH_DESKTOP_UNSIGNED !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_UNSIGNED)) {
+     throw new Error('desktop package: DSH_DESKTOP_UNSIGNED must be 0 or 1')
+   }
+@@ -271,8 +275,38 @@ export function createElectronBuilderConfig(
+       executableArgs: [],
+       icon: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)),
+       category: 'Development',
+-      target: ['AppImage'],
++      target: [linuxFormat === 'deb' ? 'deb' : 'AppImage'],
++      syncDesktopName: true,
+     },
++    ...(resolvedPlatform === 'linux' ? {
++      deb: {
++        packageName: 'deepseek-harness',
++        packageCategory: 'devel',
++        priority: 'optional',
++        maintainer: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.',
++        synopsis: 'Open-source AI agent harness with a native desktop workspace',
++        description: 'DeepSeek Harness (dsh) is an open-source agent harness built on an everything-is-a-plugin architecture. This package bundles the desktop shell, its runtime, and the command-line tools; no system Node.js or pnpm installation is required.',
++        compression: 'xz',
++        depends: [
++          'libgtk-3-0t64 | libgtk-3-0',
++          'libnotify4',
++          'libnss3',
++          'libxss1',
++          'libxtst6',
++          'xdg-utils',
++          'libatspi2.0-0t64 | libatspi2.0-0',
++          'libuuid1',
++          'libsecret-1-0',
++          'libgbm1',
++          'libasound2t64 | libasound2',
++          'libcups2t64 | libcups2',
++        ],
++        recommends: [],
++        // Install the bundled CLI as /usr/bin/dsh while the desktop launcher remains
++        // /usr/bin/deepseek-harness, owned by electron-builder's after-install template.
++        fpm: [`${fileURLToPath(new URL('../installer/linux/dsh', import.meta.url))}=/usr/bin/dsh`],
++      },
++    } : {}),
+     nsis: {
+       uninstallDisplayName: '${productName}',
+       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+diff --git a/apps/desktop/scripts/package-target.ts b/apps/desktop/scripts/package-target.ts
+index 0142f9d7..eeba5459 100644
+--- a/apps/desktop/scripts/package-target.ts
++++ b/apps/desktop/scripts/package-target.ts
+@@ -205,6 +205,8 @@ interface DesktopPackageInvocation {
+   readonly unsigned: boolean
+   readonly skipNotarization: boolean
+   readonly check: boolean
++  /** Linux package format selected by `--format`; ignored for other targets. */
++  readonly linuxFormat: 'appimage' | 'deb'
+   /** Build identifier to publish under, when this build does not publish the product version. */
+   readonly requestedBuildVersion: string | undefined
+ }
+@@ -239,10 +241,18 @@ export function parseDesktopPackageInvocation(
+       'skip-notarization': { type: 'boolean', default: false },
+       check: { type: 'boolean', default: false },
+       'build-version': { type: 'string' },
++      format: { type: 'string' },
+     },
+   })
+   if (positionals.length > 1) throw new Error('desktop package: expected at most one target')
+   const name = positionals[0] ?? hostTargetName(hostPlatform, hostArch)
++  if (values.format !== undefined && name !== 'linux-x64') {
++    throw new Error('desktop package: --format is only supported for linux-x64')
++  }
++  const linuxFormat = values.format ?? 'appimage'
++  if (linuxFormat !== 'appimage' && linuxFormat !== 'deb') {
++    throw new Error(`desktop package: unsupported Linux format ${JSON.stringify(linuxFormat)}; expected appimage or deb`)
++  }
+   if (values.unsigned && values['prepare-only']) throw new Error('desktop package: --unsigned cannot use --prepare-only')
+   if (values['skip-notarization'] && (!name.startsWith('mac-') || values.unsigned || values['prepare-only'])) {
+     throw new Error('desktop package: --skip-notarization requires a signed macOS build, without --prepare-only')
+@@ -258,6 +268,7 @@ export function parseDesktopPackageInvocation(
+     unsigned: values.unsigned,
+     skipNotarization: values['skip-notarization'],
+     check: values.check,
++    linuxFormat,
+     requestedBuildVersion,
+   }
+ }
+@@ -446,6 +457,7 @@ export async function packageTarget(
+     DSH_DESKTOP_MACOS_SKIP_NOTARIZATION: invocation.skipNotarization ? '1' : '0',
+     DSH_DESKTOP_TARGET_PLATFORM: target.platform,
+     DSH_DESKTOP_TARGET_ARCH: target.arch,
++    ...(target.platform === 'linux' ? { DSH_DESKTOP_LINUX_FORMAT: invocation.linuxFormat } : {}),
+   }
+   const downloadEnv = macOSDownloadEnvironment(targetEnv, mac?.downloadProxy)
+   const electronBuilderEnv = desktopElectronBuilderEnvironment(downloadEnv, invocation.unsigned)
+diff --git a/apps/desktop/tests/installer-packaging.spec.ts b/apps/desktop/tests/installer-packaging.spec.ts
+index a0288fce..ab332154 100644
+--- a/apps/desktop/tests/installer-packaging.spec.ts
++++ b/apps/desktop/tests/installer-packaging.spec.ts
+@@ -31,6 +31,47 @@ describe('installer preparation preserves application dependencies', () => {
+     expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+   })
+ 
++  it('stages a local Debian package with Debian metadata and the bundled CLI command', async () => {
++    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
++    const config = createElectronBuilderConfig({
++      DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
++      DSH_DESKTOP_UNSIGNED: '1',
++      DSH_DESKTOP_LINUX_FORMAT: 'deb',
++    }, 'linux', 'x64')
++    expect(config).toMatchObject({
++      artifactName: 'deepseek-harness-${version}-${os}-${arch}-unsigned.${ext}',
++      publish: null,
++      linux: { target: ['deb'], syncDesktopName: true, executableName: 'deepseek-harness' },
++      deb: {
++        packageName: 'deepseek-harness',
++        packageCategory: 'devel',
++        priority: 'optional',
++        maintainer: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.',
++        recommends: [],
++        depends: expect.arrayContaining([
++          'libgtk-3-0t64 | libgtk-3-0',
++          'libatspi2.0-0t64 | libatspi2.0-0',
++          'libasound2t64 | libasound2',
++          'libgbm1',
++        ]),
++      },
++    })
++    expect(config.deb.fpm).toEqual([expect.stringMatching(
++      /[\\/]apps[\\/]desktop[\\/]installer[\\/]linux[\\/]dsh=\/usr\/bin\/dsh$/u,
++    )])
++    const desktopMetadata: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
++    expect(desktopMetadata).toMatchObject({
++      homepage: 'https://deepseek.com/harness',
++      desktopName: 'deepseek-harness.desktop',
++    })
++    const cliLauncher = readFileSync(new URL('../installer/linux/dsh', import.meta.url), 'utf8')
++    expect(cliLauncher).toContain('/usr/bin/deepseek-harness')
++    expect(cliLauncher).toContain('resources/runtime/cli/bin/dsh')
++    expect(() => createElectronBuilderConfig({
++      DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1', DSH_DESKTOP_LINUX_FORMAT: 'rpm',
++    }, 'linux', 'x64')).toThrow('DSH_DESKTOP_LINUX_FORMAT')
++  })
++
+   it.skipIf(process.platform === 'win32').each([0, 1])('passes Linux sandbox fallback flags only for a failed namespace probe (%i)', async (status) => {
+     const { generateAppRunScript } = await import('app-builder-lib/out/targets/appimage/appImageUtil.js')
+     const appDir = mkdtempSync(join(tmpdir(), 'dsh-apprun-'))
+diff --git a/apps/desktop/tests/package-target-stages.spec.ts b/apps/desktop/tests/package-target-stages.spec.ts
+index 828b2d7a..777b27a0 100644
+--- a/apps/desktop/tests/package-target-stages.spec.ts
++++ b/apps/desktop/tests/package-target-stages.spec.ts
+@@ -75,6 +75,15 @@ it('builds the official Linux AppImage and records its selected feed after smoke
+     expect.stringContaining('feeds/linux-x64/'))
+ })
+ 
++it('passes the Debian package selection to electron-builder and smokes the packaged runtime', async () => {
++  const { run, stages } = supervisor()
++  await packageTarget(parseDesktopPackageInvocation(['--unsigned', '--format', 'deb'], 'linux', 'x64'), {}, run)
++  const electronBuilder = run.run.mock.calls.find(([stage]) => stage.startsWith('exec electron-builder'))
++  expect(electronBuilder?.[0]).toBe('exec electron-builder --config electron-builder.config.mjs --linux --x64 --publish never')
++  expect(electronBuilder?.[3].env).toMatchObject({ DSH_DESKTOP_LINUX_FORMAT: 'deb' })
++  expect(stages.at(-1)).toBe('exec tsx scripts/smoke-packaged-runtime.ts --unsigned')
++})
++
+ it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('builds %s native addons before package and runtime preparation in every signing mode', async (target) => {
+   for (const mode of [undefined, '--unsigned', '--prepare-only']) {
+     const { run, stages } = supervisor()
+diff --git a/apps/desktop/tests/package-target.spec.ts b/apps/desktop/tests/package-target.spec.ts
+index 00ed708e..c23501cb 100644
+--- a/apps/desktop/tests/package-target.spec.ts
++++ b/apps/desktop/tests/package-target.spec.ts
+@@ -24,10 +24,21 @@ describe('desktop package target', () => {
+   it('builds official Ubuntu AppImages by default', () => {
+     const invocation = parseDesktopPackageInvocation([], 'linux', 'x64')
+     expect(invocation.unsigned).toBe(false)
++    expect(invocation.linuxFormat).toBe('appimage')
+     expect(desktopElectronBuilderArguments(invocation.target, false)).toContain('--linux')
+     expect(desktopElectronBuilderArguments(invocation.target, true)).toContain('--dir')
+   })
+ 
++  it('selects the Debian package format only for Linux builds', () => {
++    expect(parseDesktopPackageInvocation(['--unsigned', '--format', 'deb'], 'linux', 'x64'))
++      .toMatchObject({ unsigned: true, linuxFormat: 'deb', target: { name: 'linux-x64' } })
++    expect(parseDesktopPackageInvocation(['--', '--format=deb'], 'linux', 'x64').linuxFormat).toBe('deb')
++    expect(() => parseDesktopPackageInvocation(['linux-x64', '--format', 'rpm'], 'linux', 'x64'))
++      .toThrow(/unsupported Linux format/u)
++    expect(() => parseDesktopPackageInvocation(['win-x64', '--format', 'deb'], 'win32', 'x64'))
++      .toThrow(/only supported for linux-x64/u)
++  })
++
+   it('allows an Apple Silicon host to build the Intel target through Rosetta', () => {
+     expect(resolveDesktopPackageTarget('mac-x64', 'darwin', 'arm64').arch).toBe('x64')
+   })
+diff --git a/package.json b/package.json
+index 40d1db19..41076063 100644
+--- a/package.json
++++ b/package.json
+@@ -42,6 +42,7 @@
+     "package:desktop:mac:x64:dir": "pnpm --filter @deepseek-ai/dsh-desktop run package:mac:x64:dir",
+     "package:desktop:linux:x64:local": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:local",
+     "package:desktop:linux:x64": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64",
++    "package:desktop:linux:x64:deb": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:deb",
+     "package:desktop:win:x64": "pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64",
+     "package:desktop:win:x64:unsigned": "pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned",
+     "package:desktop:win:x64:dir": "pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:dir",
+-- 
+2.43.0
+

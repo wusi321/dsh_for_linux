@@ -5,16 +5,15 @@ The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths r
 
  RUN  v4.1.11 /home/lllcccff/dsh-for-linux-build/src
 
- ✓  thread-safe  apps/desktop/tests/package-target.spec.ts (15 tests) 11ms
- ✓  thread-safe  apps/desktop/tests/package-target-stages.spec.ts (60 tests) 388ms
- ✓  thread-safe  apps/desktop/tests/installer-packaging.spec.ts (13 tests) 1230ms
-     ✓ preserves installer metadata and dependency ownership on win32  708ms
-     ✓ preserves installer metadata and dependency ownership on darwin  361ms
+ ✓  thread-safe  apps/desktop/tests/package-target.spec.ts (15 tests) 13ms
+ ✓  thread-safe  apps/desktop/tests/package-target-stages.spec.ts (60 tests) 398ms
+ ✓  thread-safe  apps/desktop/tests/installer-packaging.spec.ts (13 tests) 708ms
+     ✓ preserves installer metadata and dependency ownership on win32  319ms
 
  Test Files  3 passed (3)
       Tests  88 passed (88)
-   Start at  02:28:57
-   Duration  1.99s (transform 584ms, setup 201ms, import 1.43s, tests 1.63s, environment 0ms)
+   Start at  15:09:38
+   Duration  1.64s (transform 845ms, setup 278ms, import 1.90s, tests 1.12s, environment 0ms)
 
 exit_code=0
 

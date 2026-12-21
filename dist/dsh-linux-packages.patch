@@ -1,12 +1,12 @@
-From 418e7ff5c5243c7c867db672ad193721b853bf26 Mon Sep 17 00:00:00 2001
+From 1a3ce3f387b31af74c82da00867eaa6ff2adc398 Mon Sep 17 00:00:00 2001
 From: WUSI321 <19589917063@163.com>
 Date: Mon, 21 Dec 2026 01:23:25 +0800
-Subject: [PATCH] feat(desktop): add Debian .deb packaging for Linux x64
+Subject: [PATCH] feat(desktop): add Linux deb and AppImage packaging
 
 ---
  apps/desktop/electron-builder.config.d.mts    | 20 +++++++++
  apps/desktop/installer/linux/dsh              | 11 +++++
- apps/desktop/package.json                     |  3 ++
+ apps/desktop/package.json                     |  4 ++
  apps/desktop/packaging/README.i18n.yaml       |  4 +-
  apps/desktop/packaging/README.md              |  2 +
  apps/desktop/packaging/README.zh.md           |  2 +
@@ -15,8 +15,8 @@ Subject: [PATCH] feat(desktop): add Debian .deb packaging for Linux x64
  .../desktop/tests/installer-packaging.spec.ts | 41 +++++++++++++++++++
  .../tests/package-target-stages.spec.ts       |  9 ++++
  apps/desktop/tests/package-target.spec.ts     | 11 +++++
- package.json                                  |  1 +
- 12 files changed, 149 insertions(+), 3 deletions(-)
+ package.json                                  |  2 +
+ 12 files changed, 151 insertions(+), 3 deletions(-)
  create mode 100755 apps/desktop/installer/linux/dsh
 
 diff --git a/apps/desktop/electron-builder.config.d.mts b/apps/desktop/electron-builder.config.d.mts
@@ -68,7 +68,7 @@ index 00000000..e6df4f66
 +fi
 +exec "$(dirname -- "$harness")/resources/runtime/cli/bin/dsh" "$@"
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index c8d9827b..935fa691 100644
+index c8d9827b..6410dc0b 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -4,6 +4,8 @@
@@ -80,16 +80,17 @@ index c8d9827b..935fa691 100644
    "author": {
      "name": "Hangzhou DeepSeek Artificial Intelligence Co., Ltd."
    },
-@@ -39,6 +41,7 @@
+@@ -39,6 +41,8 @@
      "package:mac:x64:dir": "tsx scripts/package-target.ts mac-x64 --dir",
      "package:linux:x64:local": "tsx scripts/package-target.ts linux-x64 --unsigned",
      "package:linux:x64": "tsx scripts/package-target.ts linux-x64",
++    "package:linux:x64:appimage": "tsx scripts/package-target.ts linux-x64 --unsigned --format appimage",
 +    "package:linux:x64:deb": "tsx scripts/package-target.ts linux-x64 --unsigned --format deb",
      "package:win:x64": "tsx scripts/package-target.ts win-x64",
      "package:win:x64:unsigned": "tsx scripts/package-target.ts win-x64 --unsigned",
      "package:win:x64:dir": "tsx scripts/package-target.ts win-x64 --dir",
 diff --git a/apps/desktop/packaging/README.i18n.yaml b/apps/desktop/packaging/README.i18n.yaml
-index 6fd0d28b..f6a77958 100644
+index 6fd0d28b..2bb596aa 100644
 --- a/apps/desktop/packaging/README.i18n.yaml
 +++ b/apps/desktop/packaging/README.i18n.yaml
 @@ -15,8 +15,8 @@
@@ -98,33 +99,33 @@ index 6fd0d28b..f6a77958 100644
  /desktop-packaging/choose-a-build-path:
 -  en: a910dcde9b562c3f
 -  zh: d61429eebc27446f
-+  en: 3131ed9d700869fd
-+  zh: 02a4ad207b484ca3
++  en: 4b9c1ef5085e5cb5
++  zh: ab54788bcfe96e64
  /desktop-packaging/release-versions:
    en: bd8a3a8dbb8dc607
    zh: 8ab206905804ee93
 diff --git a/apps/desktop/packaging/README.md b/apps/desktop/packaging/README.md
-index 66674c52..4c43f894 100644
+index 66674c52..db19bfa1 100644
 --- a/apps/desktop/packaging/README.md
 +++ b/apps/desktop/packaging/README.md
 @@ -36,6 +36,8 @@ Run local commands from the repository root after installing locked dependencies
  
  On Ubuntu x64, copy the [Linux preset examples](../config/linux-packaging/) to an absolute configuration directory as `presets/test.env` or `presets/production.env` and fill in the deployment settings. Run `DSH_PACKAGING_CONFIG_DIR="$HOME/.config/dsh-packaging" DSH_PACKAGING_PRESET=test DSH_DESKTOP_UPDATE_CHANNEL=nightly pnpm run package:desktop:linux:x64` to build an official AppImage. Without a preset, configure `apps/desktop/.env.linux` from the same example. The x64 feed filename is `<channel>-linux.yml`. Linux retention and publication support only the test preset and nightly channel. The build requires no signing or notarization and writes `linux-x64-release.json` beside the AppImage in the target’s `artifacts/` directory after the runtime smoke check. Use `--dir` for an unpacked application or `package:desktop:linux:x64:local` (equivalent to `--unsigned`) for local experiments in `unsigned-artifacts/`. Launch the AppImage as a regular desktop user. If the user namespace probe (`unshare -Ur true`) fails, AppRun automatically disables the Chromium process sandbox. The Linux Host and installed CLI use Electron Node mode and load `app.asar/dsh`. Linux x64 preparation verifies the npm tarball identity and SHA-512 of [sharp-electron 0.35.4-electron.1](https://github.com/janhapke/sharp-electron) and unpacks its native addon and libvips. The build isolates GLib symbols that conflict with those loaded by Linux Electron ([upstream issue](https://github.com/electron/electron/issues/46323)). Retire the Linux override when an official sharp build passes the packaged Electron PNG pixel round trip, image attachment and Office smoke checks on Linux.
  
-+On Debian/Ubuntu x64, run `pnpm run package:desktop:linux:x64:deb` to build a local unsigned `.deb` in `unsigned-artifacts/`. The command reuses the same prepared runtime payload, installs the `/usr/bin/deepseek-harness` desktop launcher and the bundled `/usr/bin/dsh` terminal command, and declares the Electron graphics dependencies with package names that cover the library names in Debian 12/13 and Ubuntu 22.04/24.04. `dpkg` manages installation and removal; no system Node.js, npm or pnpm is required. This local package does not connect to automatic updates or a release channel.
++On Debian/Ubuntu x64, `pnpm run package:desktop:linux:x64:appimage` builds a portable local unsigned AppImage in `unsigned-artifacts/`, and `pnpm run package:desktop:linux:x64:deb` builds a local unsigned `.deb`; both reuse the same prepared runtime payload. The AppImage writes no system directories, keeps the upstream AppRun user-namespace probe and Chromium sandbox fallback, and exposes the bundled CLI at `resources/runtime/cli/bin/dsh` after extraction. The `.deb` additionally installs the `/usr/bin/deepseek-harness` desktop launcher and the bundled `/usr/bin/dsh` terminal command, and declares the Electron graphics dependencies with package names that cover the library names in Debian 12/13 and Ubuntu 22.04/24.04; `dpkg` manages installation and removal. Neither format needs system Node.js, npm or pnpm, and these local packages do not connect to automatic updates or a release channel.
 +
  For the Linux x64 Actions workflow, map the runner name to `dsh-linux-package` and `linux-x64` in `DESKTOP_PUBLISH_RUNNERS`. Install `zip` on the runner. Dispatch the selected branch with a dedicated 32-character lowercase hexadecimal test release ID. The workflow builds test/nightly and retains the package on that machine. It verifies the clean source commit in the completion record and the size and SHA-512 of the versioned AppImage named by `nightly-linux.yml`.
  
  Set `DSH_DESKTOP_PACKAGE_CACHE_DIR` to an absolute build-cache directory for reuse across checkouts; see [cache configuration and lifecycle](#desktop-runtime-preparation).
 diff --git a/apps/desktop/packaging/README.zh.md b/apps/desktop/packaging/README.zh.md
-index a8121b3c..b0eafdc2 100644
+index a8121b3c..ac8a4c04 100644
 --- a/apps/desktop/packaging/README.zh.md
 +++ b/apps/desktop/packaging/README.zh.md
 @@ -36,6 +36,8 @@ description: "在本地或 Windows、macOS 或 Linux 的 GitHub Actions 工作
  
  在 Ubuntu x64 上，将 [Linux preset 样例](../config/linux-packaging/) 复制到配置目录的 `presets/test.env` 或 `presets/production.env` 并填写部署参数。运行 `DSH_PACKAGING_CONFIG_DIR="$HOME/.config/dsh-packaging" DSH_PACKAGING_PRESET=test DSH_DESKTOP_UPDATE_CHANNEL=nightly pnpm run package:desktop:linux:x64` 构建官方品牌 AppImage。未指定 preset 时，按同一样例配置 `apps/desktop/.env.linux`。x64 feed 文件名为 `<channel>-linux.yml`。Linux 留存与发布仅支持 test 环境的 nightly 渠道。Linux 无需签名或公证，运行时冒烟检查通过后会在目标的 `artifacts/` 目录中将 `linux-x64-release.json` 写在 AppImage 旁。追加 `--dir` 可生成解包应用，使用 `package:desktop:linux:x64:local`（等同于 `--unsigned`）可在 `unsigned-artifacts/` 中构建本地实验包。使用普通桌面用户启动 AppImage。如果 `unshare -Ur true` 探测用户命名空间失败，AppRun 会自动关闭 Chromium 进程沙箱。Linux Host 和安装后的 CLI 以 Electron Node 模式加载 `app.asar/dsh`。Linux x64 准备阶段校验 [sharp-electron 0.35.4-electron.1](https://github.com/janhapke/sharp-electron) 的 npm 归档包名、版本和 SHA-512，原生 addon 与 libvips 物理解包。该构建隔离了与 Linux Electron 加载的系统库冲突的 GLib 符号（[上游问题](https://github.com/electron/electron/issues/46323)）。待官方 sharp 构建在 Linux 成品 Electron 中通过 PNG 逐像素往返、图片附件及 Office 冒烟后，可移除 Linux 专用替换。
  
-+在 Debian/Ubuntu x64 上运行 `pnpm run package:desktop:linux:x64:deb`，可在 `unsigned-artifacts/` 中构建本地未签名的 `.deb`。该命令复用相同运行时载荷，安装 `/usr/bin/deepseek-harness` 桌面启动器和随包内置的 `/usr/bin/dsh` 终端命令，并声明兼容 Debian 12/13 与 Ubuntu 22.04/24.04 库名的 Electron 图形依赖。安装与卸载由 `dpkg` 管理，不需要系统的 Node.js、npm 或 pnpm。当前该本地包不接入自动更新或发布渠道。
++在 Debian/Ubuntu x64 上，`pnpm run package:desktop:linux:x64:appimage` 在 `unsigned-artifacts/` 中生成便携的本地未签名 AppImage，`pnpm run package:desktop:linux:x64:deb` 生成本地未签名 `.deb`；两者复用相同的已准备运行时载荷。AppImage 不写入系统目录，沿用上游 AppRun 的用户命名空间探测和 Chromium 沙箱回退，解包后可在 `resources/runtime/cli/bin/dsh` 使用内置 CLI。`.deb` 另外安装 `/usr/bin/deepseek-harness` 桌面启动器和随包内置的 `/usr/bin/dsh` 终端命令，并声明兼容 Debian 12/13 与 Ubuntu 22.04/24.04 库名的 Electron 图形依赖；安装与卸载由 `dpkg` 管理。两者都不需要系统的 Node.js、npm 或 pnpm，当前本地构建不接入自动更新或发布渠道。
 +
  为 Linux x64 Actions 工作流在 `DESKTOP_PUBLISH_RUNNERS` 中将 runner 名称映射到 `dsh-linux-package`和 `linux-x64`。在 runner 上安装 `zip`。手动运行时选择分支，填写专用的 32 位小写十六进制测试 release ID。工作流构建 test/nightly 包并在原机器留存。保留前会核对完成记录中的干净源码提交，以及 `nightly-linux.yml` 指定版本的 AppImage 大小和 SHA-512。
  
@@ -331,13 +332,14 @@ index 00ed708e..c23501cb 100644
      expect(resolveDesktopPackageTarget('mac-x64', 'darwin', 'arm64').arch).toBe('x64')
    })
 diff --git a/package.json b/package.json
-index 40d1db19..41076063 100644
+index 40d1db19..351662fb 100644
 --- a/package.json
 +++ b/package.json
-@@ -42,6 +42,7 @@
+@@ -42,6 +42,8 @@
      "package:desktop:mac:x64:dir": "pnpm --filter @deepseek-ai/dsh-desktop run package:mac:x64:dir",
      "package:desktop:linux:x64:local": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:local",
      "package:desktop:linux:x64": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64",
++    "package:desktop:linux:x64:appimage": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:appimage",
 +    "package:desktop:linux:x64:deb": "pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:deb",
      "package:desktop:win:x64": "pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64",
      "package:desktop:win:x64:unsigned": "pnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned",

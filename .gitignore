@@ -1,52 +1,25 @@
-# Prerequisites
-*.d
+# Upstream source checkout (fetched with tools/bootstrap-source.sh; not part of this repo)
+/upstream/
 
-# Object files
-*.o
-*.ko
-*.obj
-*.elf
+# Node.js / DSH build outputs
+node_modules/
+.desktop-build/
+.desktop-dev/
+.pnpm-store/
 
-# Linker output
-*.ilk
-*.map
-*.exp
+# Built packages and local build logs. The checksums and patch in dist/ are tracked.
+/dist/*
+!/dist/SHA256SUMS
+!/dist/*.patch
 
-# Precompiled Headers
-*.gch
-*.pch
+# Build / test caches
+__pycache__/
+*.pyc
+.cache/
 
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
-
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
-
-# Debug files
-*.dSYM/
-*.su
-*.idb
-*.pdb
-
-# Kernel Module Compile Results
-*.mod*
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-Mkfile.old
-dkms.conf
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

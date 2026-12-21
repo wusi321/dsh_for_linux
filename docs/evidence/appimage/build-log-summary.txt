@@ -1,0 +1,42 @@
+﻿$ pnpm --filter @deepseek-ai/dsh-desktop run package:linux:x64:appimage
+$ tsx scripts/package-target.ts linux-x64 --unsigned --format appimage
+desktop package: linux-x64 builds 0.3.0-rc.4
+DESKTOP_PACKAGING_RECORD /home/lllcccff/dsh-for-linux-build/src/apps/desktop/.desktop-build/packaging-runs/2026-12-21T07-00-22.587Z-qA3I0p
+$ tsx scripts/build.ts --stage-dsh-docs --profile local
+build: TypeScript compiler typescript6 6.0.3
+run-gates: PASS native addon (1.13s)
+run-gates: PASS Host Typert (11.75s)
+run-gates: PASS host compiler (1.16s)
+run-gates: PASS Host bundle (11.23s)
+run-gates: PASS Desktop bundle (2.87s)
+run-gates: PASS client compiler (0.94s)
+run-gates: PASS host aggregate check (19.88s)
+run-gates: PASS client aggregate check (8.82s)
+run-gates: PASS Client bundle (12.79s)
+run-gates: PASS Web build (3.24s)
+run-gates: 10 passed, 0 failed, 0 skipped in 43.99s.
+build: staged published docs into apps/cli/docs in 2.0s
+build: recorded 463 client artifact(s) with 3 public value(s)
+$ tsx scripts/release/pack.ts --family vendor --out /home/lllcccff/dsh-for-linux-build/src/apps/desktop/.desktop-build/targets/linux-x64/packed/vendor
+$ tsc-compat -b
+$ node ../../scripts/verify-entry-lib.mjs
+$ tsx scripts/prepare-runtime.ts
+$ tsx scripts/prepare-package-set.ts
+$ tsx scripts/prepare-dsh.ts
+desktop runtime: pnpm store /home/lllcccff/.cache/dsh-for-linux/package-cache/pnpm-store
+desktop runtime: lockfile sha256 af15a2f7244a1f77cc7fd5d41cab7048fabf3f75ab229a9cf262c20d2f703fa1
+desktop runtime: CLI offline plugin installation and removal passed
+dsh web: http://127.0.0.1:46243/?token=<redacted>
+desktop runtime: packaged Office skills listed and loaded
+desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed
+  • electron-builder  version=26.17.0 os=6.18.58.1-microsoft-standard-WSL2
+  • completed installing native dependencies
+  • packaging       platform=linux arch=x64 electron=44.11.5 appOutDir=.desktop-build/targets/linux-x64/unsigned-artifacts/linux-unpacked
+  • searching for node modules  pm=pnpm searchDir=/home/lllcccff/dsh-for-linux-build/src/apps/desktop
+  • building        target=AppImage arch=x64 file=.desktop-build/targets/linux-x64/unsigned-artifacts/deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage
+  • downloaded      label=appimage-tools-runtime-20251108.tar.gz progress=100%
+  • building embedded block map  file=.desktop-build/targets/linux-x64/unsigned-artifacts/deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage
+desktop runtime: CLI offline plugin installation and removal passed
+dsh web: http://127.0.0.1:46451/?token=<redacted>
+desktop runtime: packaged Office skills listed and loaded
+desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed

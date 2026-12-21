@@ -1,156 +1,148 @@
 # 验证记录
 
-本次适配的构建、测试和安装验证都在 Windows 主机的 WSL2 Ubuntu 中完成。
+本页汇总 DSH Linux 桌面适配的构建、结构、安装与启动验证；原始输出和截图在 [evidence/](evidence/) 与 [assets/](assets/)。
 
 ## 环境与源码
 
-- WSL 发行版：Ubuntu 24.04.2 LTS（noble），x86_64
-- 内核：`6.18.58.1-microsoft-standard-WSL2`
-- CPU / 内存：16 vCPU / 7.4 GiB 可见内存，默认 2 GiB swap
-- 工具链：Node.js `v24.24.0`（上游要求 `^24.22.3 || >=26.13.1`）、pnpm `11.28.5`
-- 打包工具：electron-builder `26.17.0`，Electron `44.11.5`
-- 官方源码：<https://github.com/deepseek-ai/deepseek-harness>，标签 `dsh-v0.3.0-rc.4`（提交 `22a53e17f6b4c38096bfa655da76c46f2f9887b3`）
-- 本地适配提交：`418e7ff5c5243c7c867db672ad193721b853bf26`（分支 `feat/linux-deb`，位于 `upstream/deepseek-harness`）
-- 构建命令：`pnpm run package:desktop:linux:x64:deb`（等价于 `tsx scripts/package-target.ts linux-x64 --unsigned --format deb`）
+| 项目 | 值 |
+| --- | --- |
+| 构建环境 | Windows 主机上的 WSL2：Ubuntu 24.04.2 LTS (noble)，x86_64，内核 `6.18.58.1-microsoft-standard-WSL2` |
+| 资源 | 16 vCPU；7.4 GiB 可见内存 + 默认 2 GiB swap；构建期间临时增加了 swap，完成后已移除 |
+| 工具链 | Node.js `v24.24.0`、pnpm `11.28.5`、electron-builder `26.17.0`、Electron `44.11.5` |
+| 官方源码 | <https://github.com/deepseek-ai/deepseek-harness>，标签 `dsh-v0.3.0-rc.4`，提交 `22a53e17f6b4c38096bfa655da76c46f2f9887b3` |
+| 适配提交 | 本地 `feat/linux-packages` 的 `1a3ce3f387b31af74c82da00867eaa6ff2adc398`；补丁见 [dist/dsh-linux-packages.patch](../dist/dsh-linux-packages.patch) |
+| 独立验收 | 用户切换到 x86 Ubuntu 24.04 后自行确认：**安装、打开、调用和登录均正常**（用户反馈，2026-12-21） |
 
-为什么用 WSL：Windows 工作区里的 Node/pnpm 与 Linux 目标二进制不匹配，而且 `/mnt/d` 的 drvfs 会把文件权限显示成 0777。真正编译、安装和运行都在 WSL 的 ext4 目录 `~/dsh-for-linux-build/src` 内进行，由 `tools/fix-source-modes.py` 按 git 索引恢复权限。Windows 侧的源码提交与 WSL 内用于构建的提交一致。
+`.deb` 在增加 AppImage 脚本之前由适配提交 `418e7ff5…` 构建；`1a3ce3f3…` 相对它只增加了 `package:desktop:linux:x64:appimage` / `package:linux:x64:appimage` 两条脚本和文档文字，产品运行时代码没有变化。因此保留用户已经实测过的 `.deb` 不改动。`.AppImage` 由 `1a3ce3f3…` 构建，界面上显示的构建标识为 `0.3.0-rc.4-1a3ce3f`。
 
 ## 产物
 
-| 项目 | 值 |
-| --- | --- |
-| 文件 | `deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb` |
-| 大小 | 344,493,860 字节（约 328.5 MiB） |
-| SHA-256 | `cfa9bd925f74b5f1d236c262c15be4407784e3f8dd88c277a6df9a667330c19e` |
-| Package | `deepseek-harness` |
-| Version | `0.3.0~rc.4`（Debian 控制文件版本，semver 中的 `-` 映射为 `~`） |
-| Architecture | `amd64` |
-| 包内文件数 | 9344（含 `md5sums` 记录） |
-| Installed-Size | 1,239,626 KiB（由 dpkg 根据包内容统计） |
+| 项目 | AppImage | `.deb` |
+| --- | --- | --- |
+| 文件 | `deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage` | `deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb` |
+| 大小 | 410,812,055 字节（约 391.8 MiB） | 344,493,860 字节（约 328.5 MiB） |
+| SHA-256 | `6aee8c197b26006431e20b0677bfa0f8c111a4f8649556342fc78c2f76a0abfe` | `cfa9bd925f74b5f1d236c262c15be4407784e3f8dd88c277a6df9a667330c19e` |
+| 格式/架构 | AppImage type 2，ELF 64-bit x86-64 | Debian package，`amd64` |
+| 包内文件数 | 9348 | 9344（含 `md5sums` 记录） |
+| 控制版本 | `.desktop` 中 `X-AppImage-Version=0.3.0-rc.4` | `0.3.0~rc.4`（Debian 版本映射） |
 
-产物和校验值见 [dist/](../dist/)，完整控制信息、文件清单校验见 [verify-deb-output.txt](verify-deb-output.txt)。
+两个文件都在 [dist/](../dist)（大文件不入 Git，校验值见 [dist/SHA256SUMS](../dist/SHA256SUMS)）。
 
-## 构建与测试结果
+## AppImage
 
-### 1. 源码构建
+### 构建
 
-成功构建的日志（因体积原因只摘录关键行，临时 token 已替换为 `<redacted>`）：[build-log-summary.txt](build-log-summary.txt)。
-
-- `run-gates: 10 passed, 0 failed, 0 skipped in 114.87s`：native addon、Host Typert、host compiler、Host bundle、Desktop bundle、client compiler、**host aggregate check**、client aggregate check、Client bundle、Web build 全部通过。
-- `desktop runtime: CLI offline plugin installation and removal passed`
-- `desktop runtime: packaged Office skills listed and loaded`
-- `desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed`
-- 运行时冒烟（`prepare:dsh` 阶段）和 electron-builder 之后的 `smoke-packaged-runtime.ts` 都执行了上述 Host/HTTP/插件/Office 检查。
-- electron-builder：`target=deb arch=x64`，实际调用 fpm 1.17.0 生成 `.deb`，随后冒烟检查通过，进程退出码为 0。
-
-### 2. 聚焦单测与文档配对
-
-命令（在 WSL 的构建副本中）：
+命令（在 WSL 构建副本）：
 
 ```sh
-pnpm exec vitest run \
-  apps/desktop/tests/package-target.spec.ts \
-  apps/desktop/tests/installer-packaging.spec.ts \
-  apps/desktop/tests/package-target-stages.spec.ts
-pnpm run verify-translation-pairing apps/desktop/packaging/README.md
+# 官方源码根目录
+pnpm run package:desktop:linux:x64:appimage
+# 或桌面包目录
+pnpm run package:linux:x64:appimage
+# 底层等价调用：tsx scripts/package-target.ts linux-x64 --unsigned --format appimage
 ```
 
-结果记录在 [final-checks.log](final-checks.log)：
+- 构建管线：`run-gates: 10 passed, 0 failed, 0 skipped`（native addon、Host Typert、host/client compiler、Host/Desktop/Client bundle、host/client aggregate check、Web build）；随后完成运行时组装与冒烟。
+- 运行环境相关：`prepare:dsh` 里通过 `DSH_DESKTOP_NPM_REGISTRY=https://registry.npmmirror.com` 使用可达的 npm 镜像（`registry.npmjs.org` 当时连续超时）；首次重试期间 `prepare:runtime` 曾出现一次 `TypeError: fetch failed`，重试后正常完成。详见[环境问题记录](#环境问题与处理)。
+- electron-builder：`target=AppImage arch=x64`，下载 `appimage-tools-runtime-20251108.tar.gz`，写出 `deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage`；打包后的 `smoke-packaged-runtime.ts` 再次通过 Host、插件安装/移除和 Office 验证。
+- 关键日志：[evidence/appimage/build-log-summary.txt](evidence/appimage/build-log-summary.txt)（临时 token 已替换为 `<redacted>`）。
 
-- 3 个测试文件、**88 项通过**（`package-target.spec.ts` 15 项、`package-target-stages.spec.ts` 60 项、`installer-packaging.spec.ts` 13 项）
-- `verify-translation-pairing` 退出码 0，修改过的中英文 README 与配对记录一致
-- 退出码为 0
-
-新增测试覆盖的内容见 [`apps/desktop/tests/installer-packaging.spec.ts`](../upstream/deepseek-harness/apps/desktop/tests/installer-packaging.spec.ts) 等文件及补丁：
-
-- `--format deb` 的解析、非法格式与其他目标上的拒绝
-- deb 配置：`target`、包名、Maintainer、依赖替代组、Recommends、`fpm` 映射
-- 将 `DSH_DESKTOP_LINUX_FORMAT=deb` 传入 electron-builder 并继续执行打包后冒烟
-- 既有 AppImage / Windows / macOS 测试不回归
-
-### 3. `.deb` 结构检查（不安装）
+### 结构检查
 
 ```sh
-bash tools/verify-deb.sh <path>/deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb
+bash tools/verify-appimage.sh dist/deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage
 ```
 
-最终输出 `RESULT: all structural checks passed`，完整记录见 [verify-deb-output.txt](verify-deb-output.txt)。检查项与结果：
+输出 `RESULT: all AppImage structural checks passed`，完整输出见 [evidence/appimage/verify-output.txt](evidence/appimage/verify-output.txt)。检查结果：
 
-- 控制字段：`Package=deepseek-harness`、`Architecture=amd64`、`Homepage=https://deepseek.com/harness`、`Section=devel`；`Recommends` 为空
-- 依赖包含：
-  - `libgtk-3-0t64 | libgtk-3-0`
-  - `libatspi2.0-0t64 | libatspi2.0-0`
-  - `libasound2t64 | libasound2`
-  - `libcups2t64 | libcups2`
-  - `libgbm1`、`libnotify4`、`libnss3`、`libxss1`、`libxtst6`、`xdg-utils`、`libuuid1`、`libsecret-1-0`
-- 解包后存在 `resources/app.asar`、`resources/runtime/cli/bin/dsh`、`resources/runtime/primary-runtime/dependencies/node/bin/node`、`resources/apparmor-profile`、`resources/runtime/primary-runtime/runtime.json`
-- `/usr/bin/dsh` 存在、权限 755、内容指向 `/usr/bin/deepseek-harness` 和 `resources/runtime/cli/bin/dsh`
-- 包内**没有** world-writable 文件；`chrome-sandbox` 在归档中为 0755，由 `postinst` 在用户命名空间不可用时按需改成 4755
-- `.desktop`：`Name=DeepSeek Harness`、`Exec="/opt/DeepSeek Harness/deepseek-harness" %U`、`Icon=deepseek-harness`、`StartupWMClass=deepseek-harness`、`MimeType=x-scheme-handler/dsh;`、`Categories=Development;`
-- 至少安装了一个 hicolor 应用图标
-- `DEBIAN/postinst` 与 `postrm` 存在；`postinst` 包含 chrome-sandbox 配置、AppArmor 处理、`update-desktop-database` 与 `update-mime-database`；`postrm` 不再试图删除现在由 dpkg 拥有的 `/usr/bin/dsh`
-- `md5sums` 存在，9344 条
-- 另外用 `git apply` 将 [dsh-linux-deb.patch](../dist/dsh-linux-deb.patch) 应用到干净的 `dsh-v0.3.0-rc.4` worktree 成功（12 个文件变更），补丁新增的 `apps/desktop/installer/linux/dsh` 在应用后仍为 755。
+- 文件为 ELF 64-bit x86-64、`AppImage type 2`（`AI\x02`）魔数，带可执行权限
+- AppImage 自带运行时解包成功，包含 `AppRun`、`deepseek-harness`、`resources/app.asar`、内置 Node、运行时清单、`resources/runtime/cli/bin/dsh`（755）
+- AppRun 保留用户命名空间探测和 `--no-sandbox` 回退
+- 内嵌 CLI 输出 `0.3.0-rc.4`
+- `.desktop`：`Name=DeepSeek Harness`、`Exec=AppRun %U`、`StartupWMClass=deepseek-harness`、`MimeType=x-scheme-handler/dsh;`、`Categories=Development;`、`Icon=deepseek-harness`
+- 根目录图标 `deepseek-harness.png → usr/share/icons/hicolor/1024x1024/apps/deepseek-harness.png`（目标非空）
+- 没有 world-writable 文件
 
-### 4. 依赖名跨发行版核对
-
-用 [tools/check-deb-dependencies.py](../tools/check-deb-dependencies.py) 下载并解析了 Debian 12（bookworm）、Debian 13（trixie）、Ubuntu 22.04（jammy）、Ubuntu 24.04（noble）的 amd64 `Packages.xz` 索引，确认所有候选依赖组在四个发行版都有可解析的包名。完整矩阵见 [dependency-matrix.txt](dependency-matrix.txt)。
-
-这只能证明**包名存在**，不能替代在四个发行版中的实际安装测试。
-
-### 5. WSL Ubuntu 24.04 安装与运行验证
-
-所有运行时依赖在该 WSL 中已经安装（`t64` 命名，检查脚本输出全部 `INSTALLED`）。用 root 执行：
+### 运行
 
 ```sh
-dpkg -i deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb
+bash tools/smoke-appimage.sh dist/deepseek-harness-0.3.0-rc.4-linux-x86_64-unsigned.AppImage
 ```
 
-结果：退出码 0，`dpkg-query` 显示 `install ok installed`，版本 `0.3.0~rc.4`。原始输出见 [dpkg-install-output.txt](dpkg-install-output.txt)。
+脚本用普通用户把 AppImage 解包运行内置 CLI，再在 Xvfb 中以隔离 profile 启动真实 GUI（`--appimage-extract-and-run` 方式）。关键结果：
 
-安装后的检查（原始输出见 [smoke-installed-output.txt](smoke-installed-output.txt)）：
+- `resources/runtime/cli/bin/dsh --version` → `0.3.0-rc.4`；`--help` 正常
+- 页面约 10 秒后从 “Loading plugins…” 进入工作区；CDP 读取到的页面文本包含：
+  - `DSH Local Build`
+  - `0.3.0-rc.4-1a3ce3f`
+  - `Default workspace`
+- 截图：[assets/screenshot-appimage-ubuntu2404.png](assets/screenshot-appimage-ubuntu2404.png)（1280×793，来自真实 Electron 窗口）
+- 证据：[evidence/appimage/smoke-output.txt](evidence/appimage/smoke-output.txt)、[evidence/appimage/gui-cdp.txt](evidence/appimage/gui-cdp.txt)
+
+另外，在当前 WSL 中直接通过 FUSE 挂载运行 AppImage（不使用 extract-and-run）也能启动：运行 30 秒后被 `timeout` 结束（exit 124），日志出现 `dsh web: http://127.0.0.1:…`，说明运行时和 Host 已启动。日志见 [evidence/appimage/direct-launch.log](evidence/appimage/direct-launch.log)。该测试只验证了启动成功，没有替代交互式桌面验收。
+
+**没有单独重测 AppImage 的登录、模型调用和插件对话**；本轮对 AppImage 的验证范围是内嵌 CLI、结构、真实窗口加载与基础启动。登录/调用由用户在 `.deb` 的 Ubuntu 24.04 验收中确认。
+
+## Debian / Ubuntu `.deb`
+
+### 构建与结构
+
+```sh
+pnpm run package:desktop:linux:x64:deb
+bash tools/verify-deb.sh dist/deepseek-harness-0.3.0-rc.4-linux-amd64-unsigned.deb
+```
+
+- 原构建通过 `run-gates: 10 passed` 及全部 runtime / packaged 冒烟；关键日志见 [evidence/deb/build-log-summary.txt](evidence/deb/build-log-summary.txt)。
+- `verify-deb.sh` 输出 `RESULT: all structural checks passed`；完整字段、依赖、CLI、维护脚本、权限清单见 [evidence/deb/verify-output.txt](evidence/deb/verify-output.txt)。
+- 关键字段：`Package=deepseek-harness`、`Architecture=amd64`、`Version=0.3.0~rc.4`、`Section=devel`、`Homepage=https://deepseek.com/harness`、`Recommends` 为空。
+- 依赖替代组：`libgtk-3-0t64 | libgtk-3-0`、`libatspi2.0-0t64 | libatspi2.0-0`、`libasound2t64 | libasound2`、`libcups2t64 | libcups2`，以及 `libnotify4`、`libnss3`、`libxss1`、`libxtst6`、`xdg-utils`、`libuuid1`、`libsecret-1-0`、`libgbm1`。
+- `.desktop`：`Exec="/opt/DeepSeek Harness/deepseek-harness" %U`、`StartupWMClass=deepseek-harness`、`MimeType=x-scheme-handler/dsh;`、`Icon=deepseek-harness`。
+- `postinst` 保留 electron-builder 的 sandbox/AppArmor/desktop 数据库处理；`/usr/bin/deepseek-harness` 由 update-alternatives 管理；`/usr/bin/dsh` 为包内文件，权限 755。
+- 包内没有 world-writable 文件；默认 `chrome-sandbox` 为 0755（仅在用户命名空间探测失败时由 `postinst` 改为 4755）。
+
+用 [tools/check-deb-dependencies.py](../tools/check-deb-dependencies.py) 解析了 Debian 12/13、Ubuntu 22.04/24.04 的 amd64 `Packages` 索引，所有依赖组在四个发行版均可解析，矩阵见 [evidence/source/dependency-matrix.txt](evidence/source/dependency-matrix.txt)。这只能证明包名存在，不等于在四个系统都实际安装过。
+
+### 在 WSL Ubuntu 24.04 中安装、运行、卸载
+
+用 root 执行 `dpkg -i …deb` 退出码 0；`dpkg-query` 显示 `0.3.0~rc.4 amd64 install ok installed`。原始输出见 [evidence/deb/install-output.txt](evidence/deb/install-output.txt)。
 
 | 检查 | 结果 |
 | --- | --- |
-| `/usr/bin/deepseek-harness` | 符号链接 → `/etc/alternatives/deepseek-harness` → `/opt/DeepSeek Harness/deepseek-harness`，由 `update-alternatives` 管理 |
-| `/usr/bin/dsh --version` | 输出 `0.3.0-rc.4` |
-| `/usr/bin/dsh --help` | 正常显示 dsh 的 profile 启动帮助（不是系统 npm 版） |
+| `/usr/bin/deepseek-harness` | `update-alternatives` → `/opt/DeepSeek Harness/deepseek-harness` |
+| `/usr/bin/dsh --version` | `0.3.0-rc.4` |
 | `desktop-file-validate` | `desktop-file-validate: OK` |
 | `xdg-mime query default x-scheme-handler/dsh` | `deepseek-harness.desktop` |
-| `dpkg --audit` | 无输出（无半配置/损坏状态） |
-| AppArmor 文件 | 本 WSL 未启用 AppArmor，`postinst` 按上游模板跳过安装 `/etc/apparmor.d/deepseek-harness`；脚本存在 |
-| GUI 启动 | 以普通用户 `lllcccff` 在 Xvfb 下启动真实 `/usr/bin/deepseek-harness`，约 5–6 秒后从 “Loading plugins…” 进入工作区页面 |
+| `dpkg --audit` | 无输出 |
+| GUI | 普通用户在 Xvfb + 隔离 profile 下约 5–6 秒加载进入工作区，出现 `Default workspace` |
+| AppArmor | 测试 WSL 未启用 AppArmor（`apparmor_status --enabled` 退出码 1），所以 `postinst` 跳过 `/etc/apparmor.d/deepseek-harness`；安装包内 profile 存在 |
 
-GUI 验证使用隔离的 `DSH_HOME`、`XDG_CONFIG_HOME`、`XDG_CACHE_HOME`、`XDG_STATE_HOME` 临时目录，不读写真实的 DSH profile。Chrome DevTools Protocol 读到的页面状态：
+GUI 证据：[assets/screenshot-deb-ubuntu2404.png](assets/screenshot-deb-ubuntu2404.png)、[evidence/deb/smoke-installed-output.txt](evidence/deb/smoke-installed-output.txt)、[evidence/deb/gui-cdp.txt](evidence/deb/gui-cdp.txt)。这次 WSL 的界面显示 `0.3.0-rc.4-418e7ff`（对应上面说明的构建提交）。
 
-```text
-CDP targets:
-{"type":"page","title":"DSH Local Build","url":"dsh-app://app/"}
-PAGE_STATE {"title":"DSH Local Build","href":"dsh-app://app/","readyState":"complete","text":"DSH Local Build\n0.3.0-rc.4-418e7ff\nNew Session\n...\nDefault workspace\n..."}
-```
+卸载：`dpkg -r deepseek-harness` 移除了 `/usr/bin/dsh`、`/usr/bin/deepseek-harness`、`/etc/alternatives/deepseek-harness` 和 `/opt/DeepSeek Harness/`；之后用 `dpkg --purge` 清理 `config-files` 状态，`dpkg-query` 不再找到该包。`dpkg -r` 时 `update-alternatives` 会打印“目标已不存在，从列表移除”的警告，这是 electron-builder 默认 `postrm` 的行为，不影响移除；卸载输出和恢复检查见 [evidence/deb/uninstall-output.txt](evidence/deb/uninstall-output.txt)。
 
-- 窗口标题和版本号带 `DSH Local Build` / 提交后缀 `418e7ff`，是上游本地构建 profile 的展示；`.deb` 控制版本仍是 `0.3.0~rc.4`。
-- 截图：[screenshot-ubuntu2404.png](screenshot-ubuntu2404.png)（1280×793，来自真实 Electron 窗口的 `Page.captureScreenshot`）。
-- 窗口未登录、没有发出模型请求；本轮验证只覆盖基础启动、界面加载、默认 Workspace 创建与 CLI 冒烟，没有验收对话/API/登录。
+## 单测与类型检查
 
-验证脚本在 WSL 的最小化环境中遇到的情况及处理：
+修改后的打包测试（`package-target.spec.ts`、`installer-packaging.spec.ts`、`package-target-stages.spec.ts`）：**3 个文件，88 项通过**；`verify-translation-pairing apps/desktop/packaging/README.md` 退出码 0。记录见 [evidence/source/final-checks.log](evidence/source/final-checks.log)。
 
-1. **UFW 默认拒绝 loopback**：构建中的 runtime smoke 访问 `http://127.0.0.1:<随机端口>` 时被 UFW 丢弃，日志出现 `[UFW BLOCK] ... IN=loopback0 ... DPT=<端口>`。这是该 WSL 的防火墙配置（默认 deny incoming）；临时 `ufw allow in on loopback0` 后 loopback 探测、构建冒烟、安装后 GUI 都通过。测试完成后已删除该临时规则，`ufw status verbose` 恢复为原有的 22 端口规则。
-2. **7.5 GiB RAM 偏紧**：构建时临时增加了 4 GiB 与 8 GiB 两个 swap 文件（约 1.35 GB 下载/缓存之外的磁盘余量充足），构建完成后已 `swapoff` 并删除。清理临时 swap 后单独执行 `tsc -p tsconfig.host.json --noEmit` 会被 OOM killer 杀掉（SIGKILL），这不是类型错误；正式构建内的 `host aggregate check` 已在同样的改动上通过（71.85s）。如需在 WSL 里重新构建或单独跑类型检查，请给 WSL 配 12 GiB 以上内存或保留足够 swap（见下节）。
-3. **背景 apt 更新占用 dpkg 锁**：测试安装前，`unattended-upgrade --download-only` 长时间占用 `/var/lib/dpkg/lock-frontend`。停止该后台更新进程后 `dpkg -i` 成功；没有删除锁文件。
-4. **最小 WSL 没有 XDG 用户目录配置**：`xdg-user-dir DOCUMENTS` 返回 `$HOME`，上游因此不把 `$HOME` 当作文档目录，首次界面会弹 “Unable to create default workspace…”。这是上游对无 Documents 目录环境的既定行为，不是安装包失败。GUI 冒烟脚本在隔离的 `XDG_CONFIG_HOME` 下写入临时 `user-dirs.dirs` 指向 `$WORK_DIR/Documents` 后，页面正常出现并创建了 `Default workspace`；用户也可以直接点 “Choose workspace”。
+构建管线中的 `run-gates` 包含完整的 host TypeScript aggregate check，并在 AppImage 构建中通过（见 [build-log-summary](evidence/appimage/build-log-summary.txt)）。注意：清理临时 swap 后单独运行 `tsc -p tsconfig.host.json --noEmit` 在 7.5 GiB WSL 中会被 OOM killer 结束（SIGKILL）；这是内存问题，不是类型错误。需要单独跑类型检查时请提供更多内存/swap。
 
-### 6. 卸载验证
+本次测试覆盖的源码改动：`--format deb|appimage` 参数解析与限制、deb 配置/依赖/CLI 映射、`DSH_DESKTOP_LINUX_FORMAT` 传递、既有 AppImage/Windows/macOS 配置回归、中英文 README 配对。补丁应用检查：`git apply` 到干净的 `dsh-v0.3.0-rc.4` worktree 成功，12 个文件、`apps/desktop/installer/linux/dsh` 模式为 755。
 
-`docs/uninstall-output.txt` 记录了 WSL 中的卸载过程：
+## 已知限制与未覆盖
 
-- `dpkg -r deepseek-harness` 完成；`/usr/bin/dsh`、`/usr/bin/deepseek-harness`、`/etc/alternatives/deepseek-harness`、`/opt/DeepSeek Harness/` 均已移除。
-- dpkg 在 `-r` 后仍保留 `deinstall ok config-files` 状态，随后执行 `dpkg --purge deepseek-harness` 清理，`dpkg-query -W deepseek-harness` 返回未找到。
-- 卸载时 `update-alternatives` 打印了一条 “alternative … doesn't exist; removing from list” 警告。这是因为 electron-builder 的上游 `postrm` 在文件移除后清理 alternatives，属于上游模板行为，不影响卸载完成；排查或正式发布时可改用自定义 `afterRemove`。用户数据（真实 `~/.dsh` 和用户配置）没有被测试触碰，也不会随包卸载删除。
+- 仅 x86_64（Debian `amd64` / AppImage `x86_64`）；没有 arm64 构建。
+- 两者都是本地未签名构建；不接入自动更新、发布渠道、COS 或网站下载页。
+- AppImage 不自动创建菜单项/系统命令；需要内置 CLI 时先 `./…AppImage --appimage-extract`，或使用 `.deb` 的 `/usr/bin/dsh`。AppImage 没有单独重测登录/模型调用。
+- Debian 12/13、Ubuntu 22.04 只做了包索引级依赖核对；Ubuntu 24.04 的完整实机验收来自用户反馈，以及本页的 WSL 构建/安装/启动验证。
+- 未覆盖真实 Wayland 会话、GPU/音频/麦克风、系统托盘、多用户安装、GNOME/KDE 菜单点击、`dsh://` 的实际浏览器回调；这些不影响本轮基础包结构与启动验证的结论。
+- `.deb` 与系统已有的其他 `/usr/bin/dsh` 来源可能文件冲突，安装前需先处理。
+- 未做发布签名/仓库发布/自动化发布流水线。
 
-## 本轮没有覆盖的内容
+## 环境问题与处理
 
-- 没有在真实（非 WSL）Debian 12/13、Ubuntu 22.04、Ubuntu 24.04 桌面安装并运行；Debian 12/13 与 Ubuntu 22.04 只做了包索引级依赖核对。最终交付前建议用干净虚拟机各安装一次，重点看 `apt` 依赖解析、GNOME/KDE 应用菜单与 `dsh://` 链接。
-- 没有测试真实 Wayland 会话、GPU 加速、音频/麦克风、系统托盘，以及登录、模型 API、对话、插件市场等完整产品流程；内置 Node 的 runtime smoke 已在 Linux 上覆盖 CLI 插件安装/移除与 Office 文档转换。
-- 没有测试系统级多用户安装/卸载、与其它 `dsh` 命令来源的冲突、或自动更新（本构建未启用 updater）。
-- 没有做代码签名/公证或仓库发布；`-unsigned` 是本地构建，不应作为官方更新包分发。
+1. **UFW 默认拒绝 loopback**：首次 deb 构建的 runtime smoke 访问 `http://127.0.0.1:<随机端口>` 被 UFW 丢弃（`dmesg` 可见 `[UFW BLOCK] ... IN=loopback0 ... DPT=…`）。临时加入 `ufw allow in on loopback0` 后回环探测、构建冒烟和 GUI 都通过；验证完成后恢复原规则（仅保留 22 端口）。
+2. **npm registry 不可达**：AppImage 构建期间 `registry.npmjs.org` 连续超时，已按工具帮助使用 `DSH_DESKTOP_NPM_REGISTRY=https://registry.npmmirror.com`（包完整性仍按 lockfile 校验）；随后成功完成。首次重试前在 `prepare:runtime` 有一次 `TypeError: fetch failed`（该阶段 `@electron/get` 会向 GitHub 拉取 `SHASUMS256.txt`，可能是瞬时网络问题），再次构建即通过。
+3. **WSL 内存**：7.5 GiB 内存下完整构建和类型检查使用临时 swap（4 GiB + 8 GiB，构建结束后 `swapoff` 并删除）；不改变宿主配置。`swapoff` 后的独立 `tsc --noEmit` 会被 OOM 结束，详见上文。
+4. **XDG 用户目录缺失**：最小 WSL 没有 `~/.config/user-dirs.dirs`，`xdg-user-dir DOCUMENTS` 返回 `$HOME`，上游不把 `$HOME` 当作文档目录，首次界面会提示无法创建默认 Workspace。冒烟脚本在隔离的 `XDG_CONFIG_HOME` 里写入临时 `user-dirs.dirs` 指向 `$WORK_DIR/Documents`，之后出现 `Default workspace`；真实桌面通常已有该配置，用户也可点 “Choose workspace”。
+5. **背景 apt 更新占用 dpkg 锁**：在安装 deb 前，`unattended-upgrade --download-only` 长时间占用 `/var/lib/dpkg/lock-frontend`；停止该后台进程后 `dpkg -i` 成功，没有删除锁文件。验证结束后未留下测试包。
+6. **测试脚本自身问题**：首次 GUI 冒烟时 `cdp-capture.mjs` 在截图后因 keep-alive 套接字没有退出，改为显式 `process.exit` 后正常；`verify-appimage.sh` 最初误要求 AppImage 包含仅 deb 使用的 `resources/apparmor-profile`，并以 `-type f` 查找图标而漏掉根目录符号链接；已按真实 AppImage 布局修正并复跑通过。这些属于验证脚本修正，不涉及产品改动。

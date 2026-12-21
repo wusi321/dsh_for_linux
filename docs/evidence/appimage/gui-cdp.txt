@@ -1,0 +1,7 @@
+CDP targets:
+{"type":"page","title":"","url":"dsh-app://app/","id":"D8CFBE4823C0A4CB507C0C90767F3A5F"}
+waiting (0s) {"title":"","text":""}
+waiting (5s) {"title":"DSH Local Build","text":"HARNESS\nLoading plugins…"}
+waiting (10s) {"title":"DSH Local Build","text":"DSH Local Build\n0.3.0-rc.4-1a3ce3f\nNew Session\nCtrl\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nMore\nIn"}
+PAGE_STATE {"title":"DSH Local Build","href":"dsh-app://app/","readyState":"complete","text":"DSH Local Build\n0.3.0-rc.4-1a3ce3f\nNew Session\nCtrl\nN\nPlugins\nAutomation tasks\nMore\nWorkspaces\nDefault workspace\nMore\nInto the Unknown\nPreview\nChoose workspace\nStandard mode\nChoose a workspace to start"}
+SCREENSHOT /home/lllcccff/dsh-for-linux-build/appimage-test-output/screenshot.png

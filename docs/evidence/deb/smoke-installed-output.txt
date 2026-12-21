@@ -43,7 +43,7 @@ SCREENSHOT /home/lllcccff/dsh-for-linux-build/deb-test-output/screenshot.png
 GUI process is still running; application log (tail):
 
 DevTools listening on ws://127.0.0.1:9333/devtools/browser/96648f1d-0a20-48e6-8253-4df2afd9d09d
-dsh web: http://127.0.0.1:57010/?token=_z6IucjhvmjYEjOZuXAqY2oZNFtVjbrPOSvDmHsPaVM
+dsh web: http://127.0.0.1:57010/?token=<redacted>
 == output ==
 /home/lllcccff/dsh-for-linux-build/deb-test-output
 -rw-r--r-- 1 lllcccff lllcccff  768 Dec 21 02:11 /home/lllcccff/dsh-for-linux-build/deb-test-output/cdp.txt

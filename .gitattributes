@@ -1,2 +1,18 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Text files use LF in the repository and in working trees.
+* text=auto eol=lf
+
+# Scripts that are executed directly on Linux.
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+
+# Binary evidence and package formats.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.AppImage binary
+*.deb binary
+*.tar.gz binary

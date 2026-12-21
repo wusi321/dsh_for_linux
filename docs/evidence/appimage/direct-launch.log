@@ -1,0 +1,2 @@
+# WSL 中直接执行 AppImage（FUSE 挂载），30 秒后用 timeout 结束，exit=124 表示进程仍在运行。
+dsh web: http://127.0.0.1:45977/?token=<redacted>
